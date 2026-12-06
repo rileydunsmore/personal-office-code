@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Data files: real data never goes in Git (sample data goes in a sample_data/ folder)
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.docx
+*.pdf
+!**/sample_data/**
+
+# Office and Windows temporary files
+~$*
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors
+.vscode/
+.idea/
