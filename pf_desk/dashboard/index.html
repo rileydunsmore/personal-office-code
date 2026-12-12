@@ -82,10 +82,19 @@ footer{color:var(--text-secondary);font-size:12px;margin-top:8px}
  <div class="grid2">
   <div class="card"><h2>Detail by sub-category</h2><div class="cap" id="detailCap"></div><div id="detail"></div></div>
   <div>
-   <div class="card" style="margin-bottom:16px"><h2>Net worth</h2><div class="cap">Month-end assets less liabilities, from statements.</div><div id="nw"></div></div>
+   <div class="card" style="margin-bottom:16px"><h2>Net worth</h2><div class="cap" id="nwCap">Month-end assets less liabilities, from statements.</div><div id="nw"></div></div>
    <div class="card" style="margin-bottom:16px"><h2>Top discretionary spending</h2><div class="cap" id="merchCap"></div><div id="merch"></div></div>
    <div class="card"><h2>Items to review</h2><div class="cap" id="flagCap">Transactions the desk flagged. Tell the office how to treat them.</div><div id="flags" style="max-height:460px;overflow:auto"></div></div>
   </div>
+ </div>
+ <h2 style="font-size:17px;margin:8px 0 10px" id="hhTitle">Household picture</h2>
+ <div class="grid2" id="hh">
+  <div class="card"><h2>Savings &amp; investments by person</h2><div class="cap" id="snapCap"></div><div id="snap"></div></div>
+  <div class="card"><h2>Investment growth</h2><div class="cap">Market value against money put in (net of withdrawals), latest figure for each account.</div><div id="gains"></div></div>
+ </div>
+ <div class="grid2">
+  <div class="card"><h2>Household transfer plan</h2><div class="cap">Plan from your mid-year review; actuals from Riley's statements.</div><div id="plan"></div></div>
+  <div class="card"><h2>Data checks</h2><div class="cap">How the desk keeps money from being counted twice.</div><div id="checks"></div></div>
  </div>
  <footer id="foot"></footer>
  <div class="tip" id="tip"></div>
@@ -219,6 +228,7 @@ function drawDetail(M,m,hasPlan){
 }
 
 function drawNw(){
+ $("nwCap").textContent="Month-end assets less liabilities for the accounts with statements (Riley's). Missing months carry the last known balance.";
  const box=$("nw");box.innerHTML="";const pts=D.netWorth;if(!pts.length){box.innerHTML="<div class='empty'>No balances entered yet.</div>";return;}
  const W=Math.max(300,box.clientWidth||560),H=170,L=52,B=22,T=10,R=10;
  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Net worth trend"},box);
@@ -246,7 +256,57 @@ function drawFlags(){
  const f=D.openFlags;$("flagCap").textContent=`${f.length} transaction${f.length===1?"":"s"} the desk flagged. Uncategorized ones are left out of every total until you say how to treat them.`;if(!f.length){$("flags").innerHTML="<div class='empty'>✓ Nothing waiting.</div>";return;}
  $("flags").innerHTML=`<div style="overflow-x:auto"><table><tr><th>Date</th><th>Item</th><th>Amount</th><th>Why</th></tr>`+f.map(r=>`<tr><td>${r.date}</td><td>${r.description} <span class="sub">${r.account}</span></td><td>${fmt(r.amount,2)}</td><td style="text-align:left">⚠ ${r.flag}</td></tr>`).join("")+"</table></div>";
 }
+function drawHousehold(){
+ const S=D.snapshots||[];
+ if(!S.length){$("hhTitle").classList.add("hidden");$("hh").classList.add("hidden");}
+ else{
+  const labels=[...new Set(S.map(x=>x.snapshot))];
+  const owners=[...new Set(S.map(x=>x.owner))];
+  const sum=(f)=>S.filter(f).reduce((a,x)=>a+x.market,0);
+  const has=(l,o)=>S.some(x=>x.snapshot===l&&x.owner===o);
+  let h=`<div style="overflow-x:auto"><table><tr><th>Snapshot</th><th>As of</th>${owners.map(o=>`<th>${o}</th>`).join("")}<th>Household</th></tr>`;
+  const tots={};
+  labels.forEach(l=>{const asOf=[...new Set(S.filter(x=>x.snapshot===l).map(x=>x.asOf))].sort().pop();
+   let tot=0,complete=true;
+   const cells=owners.map(o=>{if(!has(l,o)){complete=false;return `<td class="sub">no data</td>`;}const v=sum(x=>x.snapshot===l&&x.owner===o);tot+=v;
+     const sv=sum(x=>x.snapshot===l&&x.owner===o&&x.group==="Savings"),iv=v-sv;
+     return `<td title="Savings ${fmt(sv)} · Investments ${fmt(iv)}">${fmt(v)}<div class="sub">${fmt(sv)} sav · ${fmt(iv)} inv</div></td>`;}).join("");
+   tots[l]=complete?tot:null;
+   h+=`<tr><td>${l}</td><td>${asOf||""}</td>${cells}<td><b>${complete?fmt(tot):"–"}</b>${complete?"":`<div class="sub">incomplete</div>`}</td></tr>`;});
+  h+="</table></div>";
+  const L=labels.filter(l=>tots[l]!=null);
+  if(L.length>=2){const a=tots[L[0]],b=tots[L[L.length-1]];h+=`<p class="sub" style="margin:8px 0 0">Household savings &amp; investments ${b>=a?"grew":"fell"} <b class="${b>=a?'fav':'unf'}">${fmt(Math.abs(b-a))}</b> (${(100*(b-a)/a).toFixed(1)}%) from ${L[0]} to ${L[L.length-1]}. Liabilities are not included here.</p>`;}
+  $("snapCap").textContent="As presented in finRev 2026-mid, plus the latest statement figures where the desk has them. Sophie's accounts update only when new figures are provided.";
+  $("snap").innerHTML=h;
+  // gains: latest per owner+account with contributions
+  const latest={};S.filter(x=>x.contrib!=null).forEach(x=>{const k=x.owner+" "+x.account;if(!latest[k]||x.asOf>latest[k].asOf)latest[k]=x;});
+  const G=Object.values(latest).filter(x=>x.market||x.contrib);
+  let g=`<div style="overflow-x:auto"><table><tr><th>Account</th><th>As of</th><th>Market</th><th>Put in</th><th>Gain</th><th>%</th></tr>`;
+  let tm=0,tc=0;G.forEach(x=>{const gn=x.market-x.contrib;tm+=x.market;tc+=x.contrib;g+=`<tr><td>${x.owner} ${x.account}</td><td>${x.asOf}</td><td>${fmt(x.market)}</td><td>${fmt(x.contrib)}</td><td class="${gn<0?'unf':'fav'}">${fmt(gn)}</td><td>${x.contrib?(100*gn/x.contrib).toFixed(1)+"%":""}</td></tr>`;});
+  g+=`<tr class="bk"><td colspan="2">Total</td><td>${fmt(tm)}</td><td>${fmt(tc)}</td><td>${fmt(tm-tc)}</td><td>${tc?(100*(tm-tc)/tc).toFixed(1)+"%":""}</td></tr></table></div>`;
+  $("gains").innerHTML=g;
+ }
+ const P=D.transferPlan;
+ if(!P){$("plan").innerHTML="<div class='empty'>No transfer plan entered.</div>";}
+ else{let h=`<div style="overflow-x:auto"><table><tr><th>Month</th><th>Household $<div class="sub">plan / actual</div></th><th>Questrade<div class="sub">plan / actual</div></th><th>Hanna fund<div class="sub">plan / actual</div></th></tr>`;
+  const cur=D.months[D.months.length-1];
+  P.forEach(p=>{const fut=p.month>cur;const cell=(pl,ac)=>`<td>${fmt(pl)} <span class="sub">/</span> ${fut?'<span class="sub">–</span>':`<span class="${ac+0.5<pl?'unf':''}">${fmt(ac)}</span>`}</td>`;
+   h+=`<tr><td>${mlabel(p.month,true)}</td>${cell(p.household,p.actual.household)}${cell(p.questrade,p.actual.questrade)}${cell(p.hanna,p.actual.hanna)}</tr>`;});
+  $("plan").innerHTML=h+"</table></div><p class='sub' style='margin:8px 0 0'>Household $ = $1,100 e-transfers from EQ to Riley. Questrade = EQ payments to Questrade (all of Riley's TFSA/FHSA contributions). Hanna fund = transfers to EQ account 600492691 (assumed).</p>";}
+ const C=D.transferCheck;
+ if(C){const nw=D.netWorth[D.netWorth.length-1];
+  $("checks").innerHTML=`<div class="merch" style="gap:6px 12px">
+   <span>Statements loaded</span><span>${D.accounts.length} accounts</span>
+   <span>Transfers matched between loaded accounts</span><span>${C.pairs} pairs</span>
+   <span>Transfers to/from accounts not loaded yet</span><span>${C.unpaired} rows</span>
+   <span class="sub" style="grid-column:1/-1">Out ${fmt(C.unpairedOut)} · in ${fmt(C.unpairedIn)}. These are excluded from spending and income either way; loading those accounts lets the desk pair them too.</span>
+   <span>Card purchases</span><span>counted once, when charged</span>
+   <span>Re-loading a statement</span><span>skipped by transaction ID</span>
+   ${nw&&nw.carried.length?`<span class="sub" style="grid-column:1/-1">Net worth for ${mlabel(nw.month,true)} carries forward the last known balance for: ${nw.carried.join(", ")}.</span>`:""}
+  </div>`;}
+}
 render();
+drawHousehold();
 let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(render,150);});
 })();
 </script>

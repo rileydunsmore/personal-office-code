@@ -164,6 +164,28 @@ def check(root):
     return rows, issues
 
 
+def match_transfers(rows, days=5):
+    """Pair each Transfers row with an equal and opposite row in a different loaded account within a few days.
+    Unpaired rows are fine when the other side is an account that has not been loaded (they are excluded either way)."""
+    tr = [r for r in rows if r["Bucket"] == TRANSFERS]
+    used, pairs = set(), 0
+    for i, a in enumerate(tr):
+        if i in used:
+            continue
+        for j in range(i + 1, len(tr)):
+            b = tr[j]
+            if j in used or b["Account"] == a["Account"]:
+                continue
+            if abs(a["Amount"] + b["Amount"]) < 0.005 and abs((a["Date"] - b["Date"]).days) <= days:
+                used |= {i, j}
+                pairs += 1
+                break
+    unpaired = [tr[i] for i in range(len(tr)) if i not in used]
+    return {"transferRows": len(tr), "pairs": pairs, "unpaired": len(unpaired),
+            "unpairedOut": round(-sum(r["Amount"] for r in unpaired if r["Amount"] < 0), 2),
+            "unpairedIn": round(sum(r["Amount"] for r in unpaired if r["Amount"] > 0), 2)}
+
+
 # ---------- refresh ----------
 def ym(d):
     return f"{d.year}-{d.month:02d}"
@@ -210,20 +232,84 @@ def write_budget_actuals(root, year, act):
     return path, plan
 
 
+def _sheet_rows(ws):
+    head = [c.value for c in ws[1]]
+    for vals in ws.iter_rows(min_row=2, values_only=True):
+        if any(v not in (None, "") for v in vals):
+            yield dict(zip(head, vals))
+
+
+def _d(v):
+    return v.date() if isinstance(v, dt.datetime) else v
+
+
 def net_worth(root):
+    """Month-end net worth from statement balances (latest balance per account per month)."""
     p = Path(root) / NET_WORTH
     if not p.exists():
-        return []
-    ws = load_workbook(p, data_only=True)["Balances"]
-    by = defaultdict(lambda: [0.0, 0.0])
-    for vals in ws.iter_rows(min_row=2, values_only=True):
-        if not vals[0] or vals[5] is None:
+        return [], []
+    wb = load_workbook(p, data_only=True)
+    last = {}
+    for r in _sheet_rows(wb["Balances"]):
+        if not r.get("Month end") or r.get("Balance") is None:
             continue
-        d = vals[0].date() if isinstance(vals[0], dt.datetime) else vals[0]
-        i = 1 if (vals[4] or "").lower().startswith("liab") else 0
-        by[ym(d)][i] += float(vals[5])
-    return [{"month": k, "assets": round(a, 2), "liabilities": round(l, 2), "net": round(a - l, 2)}
-            for k, (a, l) in sorted(by.items())]
+        d = _d(r["Month end"])
+        key = (ym(d), r.get("Account"))
+        if key not in last or d >= last[key][0]:
+            last[key] = (d, r)
+    months = sorted({mo for mo, _ in last})
+    latest, series = {}, []
+    for mo in months:
+        for (m2, acct), (d, r) in last.items():
+            if m2 == mo:
+                liab = str(r.get("Asset / Liability") or "").lower().startswith("liab")
+                latest[acct] = (mo, -float(r["Balance"]) if liab else float(r["Balance"]), r.get("Owner"))
+        accounts = {a: {"value": round(v, 2), "carried": m != mo, "owner": o} for a, (m, v, o) in latest.items()}
+        assets = sum(x["value"] for x in accounts.values() if x["value"] > 0)
+        liabs = -sum(x["value"] for x in accounts.values() if x["value"] < 0)
+        series.append({"month": mo, "assets": round(assets, 2), "liabilities": round(liabs, 2),
+                       "net": round(assets - liabs, 2), "accounts": accounts,
+                       "carried": sorted(a for a, x in accounts.items() if x["carried"])})
+    snaps = []
+    if "Snapshots" in wb.sheetnames:
+        for r in _sheet_rows(wb["Snapshots"]):
+            snaps.append({"snapshot": r.get("Snapshot"), "asOf": f"{_d(r['As of']):%Y-%m-%d}" if r.get("As of") else None,
+                          "owner": r.get("Owner"), "group": r.get("Group"), "account": r.get("Account"),
+                          "market": float(r.get("Market value") or 0),
+                          "contrib": (float(r["Net contributions"]) if r.get("Net contributions") not in (None, "") else None)})
+    return series, snaps
+
+
+def transfer_plan(root, year, rows):
+    path = Path(root) / "30_Budget" / f"Household_Budget_{year}.xlsx"
+    if not path.exists():
+        return None
+    wb = load_workbook(path, data_only=True)
+    if "Transfer Plan" not in wb.sheetnames:
+        return None
+    ws = wb["Transfer Plan"]
+    plan = []
+    for r in range(4, 16):
+        m = ws.cell(row=r, column=1).value
+        if not m or m == "Total":
+            break
+        plan.append({"month": f"{year}-{r-3:02d}", "household": ws.cell(row=r, column=2).value or 0,
+                     "questrade": ws.cell(row=r, column=3).value or 0, "hanna": ws.cell(row=r, column=4).value or 0})
+    act = defaultdict(lambda: {"household": 0.0, "questrade": 0.0, "hanna": 0.0})
+    for r in rows:
+        if r["Date"].year != year:
+            continue
+        d, mo = (r["Description"] or "").upper(), ym(r["Date"])
+        notes = (r.get("Notes") or "").upper()
+        if "HOUSEHOLD DOLLARS" in notes:
+            act[mo]["household"] += -r["Amount"]
+        elif "PAYMENT TO QUESTRADE" in d:
+            act[mo]["questrade"] += -r["Amount"]
+        elif "HANNA FUND" in notes:
+            act[mo]["hanna"] += -r["Amount"]
+    for p in plan:
+        p["actual"] = {k: round(v, 2) for k, v in act[p["month"]].items()}
+    return plan
 
 
 def refresh(root, sample=False):
@@ -247,7 +333,8 @@ def refresh(root, sample=False):
         "outflowBuckets": OUTFLOW_BUCKETS,
         "months": months,
         "byMonth": {},
-        "netWorth": net_worth(root),
+        "netWorth": [],
+        "snapshots": [],
         "openFlags": [],
         "transactionCount": len(rows),
         "accounts": sorted({r["Account"] for r in rows if r.get("Account")}),
@@ -273,9 +360,12 @@ def refresh(root, sample=False):
             "topMerchants": [{"name": k, "amount": round(v[0], 2), "count": v[1]}
                              for k, v in sorted(merch.items(), key=lambda kv: -kv[1][0])[:8]],
         }
+    data["netWorth"], data["snapshots"] = net_worth(root)
+    data["transferCheck"] = match_transfers(sorted(rows, key=lambda r: r["Date"]))
+    data["transferPlan"] = transfer_plan(root, max(years), rows)
     data["openFlags"] = [{"date": f"{r['Date']:%Y-%m-%d}", "description": r["Description"],
                           "amount": r["Amount"], "flag": r["Flag"], "account": r["Account"]}
-                         for r in rows if r.get("Flag")][:50]
+                         for r in rows if r.get("Flag")][:80]
     out = root / DASH_DATA
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("// Generated by desk.py refresh. Do not edit by hand.\nwindow.DESK_DATA = "

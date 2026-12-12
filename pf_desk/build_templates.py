@@ -213,27 +213,64 @@ def build_budget(path, year):
     wb.save(path)
 
 
+NW_COLUMNS = ["Month end", "Owner", "Account", "Institution", "Type", "Asset / Liability",
+              "Balance", "Book cost", "Source file"]
+SNAP_COLUMNS = ["Snapshot", "As of", "Owner", "Group", "Account", "Market value",
+                "Net contributions", "Source"]
+
+
 def build_net_worth(path):
     wb = Workbook()
     ws = wb.active
     ws.title = "Balances"
-    header(ws, 1, ["Month end", "Account", "Institution", "Type", "Asset / Liability", "Balance", "Source file"],
-           [12, 30, 20, 16, 16, 14, 40])
-    tab = Table(displayName="Balances", ref="A1:G2")
+    header(ws, 1, NW_COLUMNS, [12, 10, 30, 18, 16, 16, 14, 14, 44])
+    tab = Table(displayName="Balances", ref="A1:I2")
     tab.tableStyleInfo = TableStyleInfo(name="TableStyleLight9", showRowStripes=True)
     ws.add_table(tab)
     for r in range(2, 3001):
         ws[f"A{r}"].number_format = "yyyy-mm-dd"
-        ws[f"F{r}"].number_format = MONEY
+        ws[f"G{r}"].number_format = MONEY
+        ws[f"H{r}"].number_format = MONEY
     dv = DataValidation(type="list", formula1='"Asset,Liability"')
     ws.add_data_validation(dv)
-    dv.add("E2:E3000")
+    dv.add("F2:F3000")
     ws.freeze_panes = "A2"
+    sn = wb.create_sheet("Snapshots")
+    header(sn, 1, SNAP_COLUMNS, [14, 12, 10, 14, 24, 14, 16, 40])
+    for r in range(2, 501):
+        sn[f"B{r}"].number_format = "yyyy-mm-dd"
+        sn[f"F{r}"].number_format = MONEY
+        sn[f"G{r}"].number_format = MONEY
     notes_sheet(wb, "Net Worth", [
-        "One row per account per month end, from bank, credit card, loan and investment statements. CAD.",
-        "Balance: always a positive number. Liabilities (cards, loans, mortgage) are what is owed.",
-        "Property or vehicle values, if tracked, are entered manually as Assets with a note on the basis.",
+        "Balances: one row per account per statement date, from bank, credit card, loan and investment statements. CAD.",
+        "Balance: always a positive number. Liabilities (cards, loans, mortgage) are what is owed. Book cost: investments only.",
+        "Snapshots: household savings and investments by person at review dates (e.g. End-2025, Mid-2026), including accounts",
+        "the desk has no statements for (e.g. Sophie's). Net contributions = money put in less withdrawals; gains = market less that.",
     ])
+    wb.save(path)
+
+
+def add_transfer_plan(path, rows):
+    """rows: [(month_name, household, questrade, hanna)]. Adds/replaces a 'Transfer Plan' sheet in a budget workbook."""
+    from openpyxl import load_workbook
+    wb = load_workbook(path)
+    if "Transfer Plan" in wb.sheetnames:
+        del wb["Transfer Plan"]
+    ws = wb.create_sheet("Transfer Plan")
+    ws["A1"] = "Household transfer plan (from finRev 2026-mid.xlsx, overview tab)"
+    ws["A1"].font = Font(bold=True, size=13)
+    header(ws, 3, ["Month", "Household dollars", "Questrade", "Hanna fund"], [14, 18, 14, 14])
+    for i, r in enumerate(rows, 4):
+        for c, v in enumerate(r, 1):
+            cell = ws.cell(row=i, column=c, value=v)
+            if c > 1:
+                cell.number_format = MONEY0
+                cell.fill = INPUT_FILL
+    t = 4 + len(rows)
+    ws.cell(row=t, column=1, value="Total").font = Font(bold=True)
+    for c in (2, 3, 4):
+        L = get_column_letter(c)
+        ws.cell(row=t, column=c, value=f"=SUM({L}4:{L}{t-1})").number_format = MONEY0
     wb.save(path)
 
 
