@@ -11,6 +11,7 @@ Code for the household finance desk in `C:\00_Personal Office\40_Personal Financ
 | `category_rules.starter.csv` | Starter merchant rules (BC/Canada); the live copy is `90_Desk/category_rules.csv` |
 | `dashboard/index.html` | Self-contained dashboard (no internet needed); reads `data.js` from the same folder |
 | `refresh_dashboard.bat`, `serve_dashboard.bat` | Windows launchers, copied to `90_Desk/tools` |
+| `parse_cibc_chequing.py` | Reads CIBC chequing PDF statements; ties each one out from the running balance |
 | `parse_cibc_visa.py` | Reads CIBC Visa PDF statements and ties each one out |
 | `sample_data.py` | Fills a scratch folder with fake data to preview the dashboard |
 

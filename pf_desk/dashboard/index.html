@@ -84,7 +84,7 @@ footer{color:var(--text-secondary);font-size:12px;margin-top:8px}
   <div>
    <div class="card" style="margin-bottom:16px"><h2>Net worth</h2><div class="cap">Month-end assets less liabilities, from statements.</div><div id="nw"></div></div>
    <div class="card" style="margin-bottom:16px"><h2>Top discretionary spending</h2><div class="cap" id="merchCap"></div><div id="merch"></div></div>
-   <div class="card"><h2>Items to review</h2><div class="cap">Transactions the desk flagged. Tell the office how to treat them.</div><div id="flags"></div></div>
+   <div class="card"><h2>Items to review</h2><div class="cap" id="flagCap">Transactions the desk flagged. Tell the office how to treat them.</div><div id="flags" style="max-height:460px;overflow:auto"></div></div>
   </div>
  </div>
  <footer id="foot"></footer>
@@ -243,7 +243,7 @@ function drawMerch(M,m){
  $("merch").innerHTML=`<div class="merch">`+t.map(r=>`<span>${r.name} <span class="sub">×${r.count}</span></span><span style="font-variant-numeric:tabular-nums">${fmt(r.amount)}</span><div class="bar" style="width:${Math.max(2,100*r.amount/max)}%"></div>`).join("")+`</div>`;
 }
 function drawFlags(){
- const f=D.openFlags;if(!f.length){$("flags").innerHTML="<div class='empty'>✓ Nothing waiting.</div>";return;}
+ const f=D.openFlags;$("flagCap").textContent=`${f.length} transaction${f.length===1?"":"s"} the desk flagged. Uncategorized ones are left out of every total until you say how to treat them.`;if(!f.length){$("flags").innerHTML="<div class='empty'>✓ Nothing waiting.</div>";return;}
  $("flags").innerHTML=`<div style="overflow-x:auto"><table><tr><th>Date</th><th>Item</th><th>Amount</th><th>Why</th></tr>`+f.map(r=>`<tr><td>${r.date}</td><td>${r.description} <span class="sub">${r.account}</span></td><td>${fmt(r.amount,2)}</td><td style="text-align:left">⚠ ${r.flag}</td></tr>`).join("")+"</table></div>";
 }
 render();

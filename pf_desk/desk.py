@@ -65,6 +65,8 @@ CITIES = r"(?:WEST KELOWNA|KELOWNA|LAKE COUNTRY|WINFIELD|WESTBANK|PENTICTON|VERN
 def merchant(description):
     """Readable merchant name: drop processor prefixes, store numbers, phones, city and province."""
     d = description.upper().replace("'", "")
+    d = re.sub(r"^(INTL VISA DEB RETAIL PURCHASE|PREAUTHORIZED DEBIT|RETAIL PURCHASE|INTERNET CARD PAYMENT|E-TRANSFER)\s+(\d+\s+)?", "", d)
+    d = re.sub(r"\s+[\d.]+ (CAD|USD) @ [\d.]+$", "", d)
     d = re.sub(r"^(SQ \*|SP |TST-|IN \*|PAYPAL \*|TAB\*)", "", d)
     d = re.split(r"[*/]", d)[0] if re.match(r"^[A-Z .'&-]{3,}[*/]", d) else d
     d = re.sub(r"\s+" + PROVINCES + r"$", "", d.strip())
@@ -194,6 +196,10 @@ def write_budget_actuals(root, year, act):
             ws.cell(row=r, column=2 + m, value=v if v else 0)
     ws["A2"] = f"Filled in by the desk from the ledger on every refresh ({now_pt()}). Do not edit."
     wb.save(path)
+    have = {(ws.cell(row=r, column=1).value, ws.cell(row=r, column=2).value) for r in range(4, ws.max_row + 1)}
+    missing = sorted({(b, s) for (y, m, b, s) in act if y == year} - have)
+    if missing:
+        print(f"WARNING: {path.name} has no row for {missing}; those actuals are not in the workbook")
     plan = {}
     wp = load_workbook(path, data_only=False)["Plan"]
     for r in range(4, wp.max_row + 1):

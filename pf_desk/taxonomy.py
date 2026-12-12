@@ -28,7 +28,7 @@ SUBCATEGORIES = {
         "Groceries", "Gas & transit", "Vehicle upkeep & parking", "Health & pharmacy",
         "Personal care", "Household & home", "Dining out & coffee", "Entertainment",
         "Subscriptions", "Shopping & clothing", "Travel", "Hobbies & recreation",
-        "Gifts & donations", "Pets", "Bank fees & misc",
+        "Gifts & donations", "Pets", "Education & professional", "Cash withdrawals", "Bank fees & misc",
     ],
     "Savings & Investments": [
         "TFSA", "RRSP", "FHSA", "RESP", "Non-registered investing", "Emergency fund",
@@ -36,7 +36,7 @@ SUBCATEGORIES = {
     "Debt Reduction": [
         "Car loan", "Line of credit", "Student loan", "Other loan", "Interest & fees",
     ],
-    TRANSFERS: ["Between own accounts", "Credit card payment"],
+    TRANSFERS: ["Between own accounts", "Credit card payment", "Reimbursed / pass-through"],
 }
 
 LEDGER_COLUMNS = [
