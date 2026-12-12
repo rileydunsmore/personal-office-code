@@ -1,0 +1,36 @@
+pattern,bucket,subcategory,notes
+PAYMENT - THANK YOU,Transfers,Credit card payment,Card side of a card payment
+PAYMENT RECEIVED,Transfers,Credit card payment,
+/VISA PAYMENT|MASTERCARD PAYMENT|AMEX PAYMENT|CREDIT CARD PAYMENT/,Transfers,Credit card payment,Bank side of a card payment
+TRANSFER TO,Transfers,Between own accounts,Check it is not to someone else
+TRANSFER FROM,Transfers,Between own accounts,
+PAYROLL,Income,Net pay - Riley,Confirm whose pay
+/CANADA FED|GST CREDIT|CCB|CAN\.? CHILD/,Income,Government benefits,
+INTEREST EARNED,Income,Interest,
+/INTEREST CHARGE|PURCHASE INTEREST|ANNUAL FEE|OVERLIMIT FEE/,Debt Reduction,Interest & fees,
+MORTGAGE,Fixed Essentials,Mortgage / rent,
+PROPERTY TAX,Fixed Essentials,Property tax,
+STRATA,Fixed Essentials,Strata fees,
+/FORTISBC|BC HYDRO|CITY OF KELOWNA UTIL/,Fixed Essentials,Utilities,
+/TELUS|SHAW|ROGERS|BELL CANADA|FREEDOM MOBILE|KOODO|FIDO|VIRGIN PLUS/,Fixed Essentials,Phone & internet,
+ICBC,Fixed Essentials,Auto insurance,
+/SAVE.?ON.?FOODS|SAFEWAY|SUPERSTORE|NO FRILLS|COSTCO|WALMART|URBAN FARE|NESTERS|IGA|WHOLE FOODS|T&T/,Discretionary Living,Groceries,Costco/Walmart can be household: review large ones
+/PETRO.?CANADA|SHELL|ESSO|CHEVRON|HUSKY|MOBIL|BC TRANSIT|COMPASS/,Discretionary Living,Gas & transit,
+/IMPARK|PARKING|CANADIAN TIRE AUTO|KAL TIRE|JIFFY/,Discretionary Living,Vehicle upkeep & parking,
+/SHOPPERS DRUG|LONDON DRUGS|PHARMA|DENTAL|PHYSIO|OPTOM/,Discretionary Living,Health & pharmacy,
+/STARBUCKS|TIM HORTONS|MCDONALD|SKIP THE DISHES|DOORDASH|UBER EATS|RESTAURANT|PUB|CAFE/,Discretionary Living,Dining out & coffee,
+/NETFLIX|SPOTIFY|DISNEY|PRIME VIDEO|APPLE\.COM|GOOGLE \*|CRAVE|YOUTUBE/,Discretionary Living,Subscriptions,
+/CINEPLEX|TICKETMASTER|STEAM/,Discretionary Living,Entertainment,
+/AMAZON|AMZN|WINNERS|HUDSON|SPORT CHEK|IKEA/,Discretionary Living,Shopping & clothing,Amazon is mixed: review
+/HOME DEPOT|RONA|CANADIAN TIRE|DOLLARAMA/,Discretionary Living,Household & home,
+/AIR CANADA|WESTJET|FLAIR|AIRBNB|EXPEDIA|HOTEL|BOOKING\.COM/,Discretionary Living,Travel,
+/PETSMART|PET VALU/,Discretionary Living,Pets,
+/SERVICE CHARGE|MONTHLY FEE|\bNSF\b/,Discretionary Living,Bank fees & misc,
+TFSA,Savings & Investments,TFSA,
+RRSP,Savings & Investments,RRSP,
+FHSA,Savings & Investments,FHSA,
+RESP,Savings & Investments,RESP,
+/WEALTHSIMPLE|QUESTRADE|DIRECT INVESTING|QTRADE/,Savings & Investments,Non-registered investing,Change to TFSA/RRSP if the account is registered
+/LOAN PMT|LOAN PAYMENT/,Debt Reduction,Other loan,Set the right loan type
+/LINE OF CREDIT|LOC PMT/,Debt Reduction,Line of credit,
+/NSLSC|STUDENT LOAN/,Debt Reduction,Student loan,
