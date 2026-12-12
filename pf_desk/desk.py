@@ -58,10 +58,22 @@ def categorize(description, rules):
     return None
 
 
+PROVINCES = r"(?:BC|AB|SK|MB|ON|QC|NB|NS|PE|NL|YT|NT|NU|WA|CA|NY)"
+CITIES = r"(?:WEST KELOWNA|KELOWNA|LAKE COUNTRY|WINFIELD|WESTBANK|PENTICTON|VERNON|VANCOUVER|RICHMOND|VICTORIA|COMOX|COURTENAY|LADYSMITH|CHEMAINUS|HOPE|CALGARY|EDMONTON|TORONTO|MONTREAL|HALIFAX|MISSISSAUGA|SASKATOON|CHERRYVILLE|SAINT JOHN|STOCKHOLM|AMSTERDAM|HONG KONG)"
+
+
 def merchant(description):
-    d = re.sub(r"[#*]\S*|\S*\d\S*", " ", description.upper())
-    d = re.sub(r"\b(POS|PURCHASE|PAYMENT|DEBIT|VISA|INTERAC|E-TRANSFER)\b", " ", d)
-    return re.sub(r"\s+", " ", d).strip().title()[:40] or description[:40]
+    """Readable merchant name: drop processor prefixes, store numbers, phones, city and province."""
+    d = description.upper().replace("'", "")
+    d = re.sub(r"^(SQ \*|SP |TST-|IN \*|PAYPAL \*|TAB\*)", "", d)
+    d = re.split(r"[*/]", d)[0] if re.match(r"^[A-Z .'&-]{3,}[*/]", d) else d
+    d = re.sub(r"\s+" + PROVINCES + r"$", "", d.strip())
+    d = re.sub(r"\s*\b" + CITIES + r"$", "", d)
+    d = re.sub(CITIES + r"$", "", d)  # city glued to the name, e.g. 'COFFEE CKELOWNA'
+    d = re.sub(r"#\S*|\S*\d\S*", " ", d)
+    d = re.sub(r"\b(POS|PURCHASE|PAYMENT|DEBIT|VISA|INTERAC|E-TRANSFER|QPS)\b", " ", d)
+    d = re.sub(r"\s+", " ", d).strip(" -.")
+    return d.title()[:40] or description[:40]
 
 
 # ---------- ledger ----------
@@ -232,6 +244,8 @@ def refresh(root, sample=False):
         "netWorth": net_worth(root),
         "openFlags": [],
         "transactionCount": len(rows),
+        "accounts": sorted({r["Account"] for r in rows if r.get("Account")}),
+        "coverage": ({"from": f"{min(r['Date'] for r in rows):%Y-%m-%d}", "to": f"{max(r['Date'] for r in rows):%Y-%m-%d}"} if rows else None),
     }
     for mo in months:
         y, m = map(int, mo.split("-"))
