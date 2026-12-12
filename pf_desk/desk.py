@@ -340,26 +340,33 @@ def refresh(root, sample=False):
         "accounts": sorted({r["Account"] for r in rows if r.get("Account")}),
         "coverage": ({"from": f"{min(r['Date'] for r in rows):%Y-%m-%d}", "to": f"{max(r['Date'] for r in rows):%Y-%m-%d}"} if rows else None),
     }
-    for mo in months:
-        y, m = map(int, mo.split("-"))
+    def period(span):
+        """Totals for a list of YYYY-MM months: per month, or year to date."""
+        keys = [tuple(map(int, x.split("-"))) for x in span]
         subs = []
         for b, s in all_rows():
-            a, pl = act.get((y, m, b, s), 0.0), plan.get((y, m, b, s), 0.0)
+            a = sum(act.get((y, m, b, s), 0.0) for y, m in keys)
+            pl = sum(plan.get((y, m, b, s), 0.0) for y, m in keys)
             if a or pl:
                 subs.append({"bucket": b, "sub": s, "actual": round(a, 2), "plan": round(pl, 2)})
         merch = defaultdict(lambda: [0.0, 0])
         for r in rows:
-            if ym(r["Date"]) == mo and r["Bucket"] == "Discretionary Living" and r["Amount"] < 0:
+            if ym(r["Date"]) in span and r["Bucket"] == "Discretionary Living" and r["Amount"] < 0:
                 k = merchant(r["Description"])
                 merch[k][0] += -r["Amount"]
                 merch[k][1] += 1
-        data["byMonth"][mo] = {
+        return {
             "actual": {b: round(sum(x["actual"] for x in subs if x["bucket"] == b), 2) for b in BUCKETS},
             "plan": {b: round(sum(x["plan"] for x in subs if x["bucket"] == b), 2) for b in BUCKETS},
             "subs": subs,
             "topMerchants": [{"name": k, "amount": round(v[0], 2), "count": v[1]}
                              for k, v in sorted(merch.items(), key=lambda kv: -kv[1][0])[:8]],
         }
+
+    data["ytd"] = {}
+    for mo in months:
+        data["byMonth"][mo] = period([mo])
+        data["ytd"][mo] = period([x for x in months if x[:4] == mo[:4] and x <= mo])
     data["netWorth"], data["snapshots"] = net_worth(root)
     data["transferCheck"] = match_transfers(sorted(rows, key=lambda r: r["Date"]))
     data["transferPlan"] = transfer_plan(root, max(years), rows)

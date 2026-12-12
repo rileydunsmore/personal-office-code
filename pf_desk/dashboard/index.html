@@ -69,13 +69,14 @@ footer{color:var(--text-secondary);font-size:12px;margin-top:8px}
   <div><h1>Household Finances</h1><div class="sub" id="basis"></div></div>
   <div class="controls">
    <label class="sub" for="month">Month</label><select id="month"></select>
+   <label class="sub" for="view">View</label><select id="view"><option value="month">This month</option><option value="ytd">Year to date</option></select>
    <button id="theme" title="Switch light / dark">◐</button>
   </div>
  </header>
  <div id="banner" class="banner hidden"></div>
  <section class="tiles" id="tiles"></section>
  <div class="grid2">
-  <div class="card"><h2>This month vs budget</h2><div class="cap">Bar = actual, tick = plan. Savings and debt paydown are goals: being under plan there is the warning.</div><div id="bva"></div></div>
+  <div class="card"><h2 id="bvaTitle">This month vs budget</h2><div class="cap">Bar = actual, tick = plan. Savings and debt paydown are goals: being under plan there is the warning.</div><div id="bva"></div></div>
   <div class="card"><h2>Where the money went: last 12 months</h2><div class="cap">Outflows by bucket, with income for comparison. <button id="trendTbl" style="padding:2px 8px;font-size:12px">Show as table</button></div>
    <div class="legend" id="trendLegend"></div><div id="trend"></div><div id="trendTable" class="hidden"></div></div>
  </div>
@@ -128,17 +129,23 @@ $("foot").textContent=`Refreshed ${D.generated}. Private to this household; serv
 const sel=$("month");
 [...D.months].reverse().forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=mlabel(m,true);sel.appendChild(o);});
 sel.onchange=render;
+const view=$("view");view.onchange=render;
+const ytdLabel=m=>{const[y,mm]=m.split("-");return mm==="01"?mlabel(m,true):`Jan–${mlabel(m)} ${y}`;};
 
 function render(){
- const m=sel.value, M=D.byMonth[m], A=M.actual, P=M.plan;
+ const m=sel.value, isY=view.value==="ytd"&&D.ytd, M=isY?D.ytd[m]:D.byMonth[m], A=M.actual, P=M.plan;
+ const lab=isY?ytdLabel(m):mlabel(m,true);
+ $("bvaTitle").textContent=isY?"Year to date vs budget":"This month vs budget";
  const hasPlan=Object.values(P).some(v=>v>0), hasIncome=D.buckets.length&&D.months.some(x=>D.byMonth[x].actual.Income>0);
  const idx=D.months.indexOf(m), prev=idx>0?D.byMonth[D.months[idx-1]]:null;
  // tiles
  const spent=A["Fixed Essentials"]+A["Discretionary Living"];
  const net=A.Income-D.outflowBuckets.reduce((s,b)=>s+A[b],0);
  const rate=A.Income?(A["Savings & Investments"]/A.Income):0;
- const nw=D.netWorth.find(x=>x.month===m), nwi=D.netWorth.findIndex(x=>x.month===m), nwp=nwi>0?D.netWorth[nwi-1]:null;
- const delta=(cur,pv,goodUp)=>{if(pv==null)return"";const d=cur-pv;if(Math.abs(d)<0.5)return"same as last month";const good=goodUp?d>0:d<0;return `<span class="${good?'fav':'unf'}">${d>0?"▲":"▼"} ${fmt(Math.abs(d))}</span> vs last month`;};
+ const nw=D.netWorth.find(x=>x.month===m), nwi=D.netWorth.findIndex(x=>x.month===m);
+ const nwStart=D.netWorth.filter(x=>x.month<m.slice(0,4)+"-01").slice(-1)[0]||D.netWorth.find(x=>x.month.slice(0,4)===m.slice(0,4));
+ const nwp=isY?(nwStart&&nwStart.month!==m?nwStart:null):(nwi>0?D.netWorth[nwi-1]:null), vsTxt=isY?`since ${nwp?mlabel(nwp.month,true):"start of year"}`:"vs last month";
+ const delta=(cur,pv,goodUp)=>{if(pv==null)return"";const d=cur-pv;if(Math.abs(d)<0.5)return"no change "+vsTxt;const good=goodUp?d>0:d<0;return `<span class="${good?'fav':'unf'}">${d>0?"▲":"▼"} ${fmt(Math.abs(d))}</span> ${vsTxt}`;};
  const tiles=[
   ["Income",hasIncome?fmt(A.Income):"–",hasIncome?(hasPlan?`plan ${fmt(P.Income)}`:"no budget set"):"add bank statements to see income"],
   ["Living costs",fmt(spent),`Fixed ${fmt(A["Fixed Essentials"])} · Discretionary ${fmt(A["Discretionary Living"])}`],
@@ -148,11 +155,11 @@ function render(){
   ["Net worth",nw?fmt(nw.net):"–",nw?delta(nw.net,nwp&&nwp.net,true):"no balances for this month"],
  ];
  $("tiles").innerHTML=tiles.map(t=>`<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="d">${t[2]}</div></div>`).join("");
- drawBva(A,P,hasPlan); drawTrend(m); drawDetail(M,m,hasPlan); drawNw(); drawMerch(M,m); drawFlags();
+ drawBva(A,P,hasPlan); drawTrend(m); drawDetail(M,lab,hasPlan); drawNw(); drawMerch(M,lab); drawFlags();
 }
 
 function drawBva(A,P,hasPlan){
- document.querySelector("#bva").previousElementSibling.textContent=hasPlan?"Bar = actual, tick = plan. Savings and debt paydown are goals: being under plan there is the warning.":"No budget entered for this month yet, so bars show actuals only. Fill in the Plan tab of the budget workbook (or ask the office to propose one).";
+ document.querySelector("#bva").previousElementSibling.textContent=hasPlan?"Bar = actual, tick = plan. Savings and debt paydown are goals: being under plan there is the warning.":"No budget entered for this period yet, so bars show actuals only. Fill in the Plan tab of the budget workbook (or ask the office to propose one).";
  const box=$("bva");box.innerHTML="";const W=Math.max(300,box.clientWidth||560),narrow=W<480,rowH=46,L=narrow?132:150,R=narrow?88:150,H=D.outflowBuckets.length*rowH+18;
  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Actual vs plan by bucket"},box);
  const max=niceMax(Math.max(1,...D.outflowBuckets.map(b=>Math.max(A[b],P[b]))));
@@ -203,9 +210,9 @@ function drawTrend(cur){
 }
 $("trendTbl").onclick=()=>{const t=$("trendTable").classList.toggle("hidden");$("trend").classList.toggle("hidden",!t);$("trendLegend").classList.toggle("hidden",!t);$("trendTbl").textContent=t?"Show as table":"Show as chart";};
 
-function drawDetail(M,m,hasPlan){
+function drawDetail(M,lab,hasPlan){
  if(!hasPlan){
-  $("detailCap").textContent=`${mlabel(m,true)}. Actuals only: no budget entered for this month yet.`;
+  $("detailCap").textContent=`${lab}. Actuals only: no budget entered for this period yet.`;
   let h=`<table><tr><th>Bucket</th><th>Sub-category</th><th>Actual</th><th>Share</th></tr>`;
   const tot=D.buckets.filter(b=>b!=="Income").reduce((s,b)=>s+M.subs.filter(x=>x.bucket===b).reduce((a,r)=>a+r.actual,0),0)||1;
   D.buckets.forEach(b=>{const rows=M.subs.filter(s=>s.bucket===b).sort((x,y)=>y.actual-x.actual);if(!rows.length)return;
@@ -214,7 +221,7 @@ function drawDetail(M,m,hasPlan){
    rows.forEach(r=>h+=`<tr><td></td><td>${r.sub}</td><td>${fmt(r.actual)}</td><td>${b==="Income"?"":Math.round(100*r.actual/tot)+"%"}</td></tr>`);});
   $("detail").innerHTML=`<div style="overflow-x:auto">${h}</table></div>`;return;
  }
- $("detailCap").textContent=`${mlabel(m,true)}. Fav/(unfav): income above plan, living costs below plan, savings and debt paydown at or above plan.`;
+ $("detailCap").textContent=`${lab}. Fav/(unfav): income above plan, living costs below plan, savings and debt paydown at or above plan.`;
  let h=`<table><tr><th>Bucket</th><th>Sub-category</th><th>Actual</th><th>Plan</th><th>Fav/(unfav)</th><th></th></tr>`;
  D.buckets.forEach(b=>{
   const rows=M.subs.filter(s=>s.bucket===b);if(!rows.length)return;
@@ -246,9 +253,9 @@ function drawNw(){
  hit.addEventListener("mouseleave",()=>{hideTip();cross.setAttribute("visibility","hidden");dot.setAttribute("visibility","hidden");});
 }
 
-function drawMerch(M,m){
- $("merchCap").textContent=`Discretionary Living, ${mlabel(m,true)}.`;
- const t=M.topMerchants;if(!t.length){$("merch").innerHTML="<div class='empty'>Nothing this month.</div>";return;}
+function drawMerch(M,lab){
+ $("merchCap").textContent=`Discretionary Living, ${lab}.`;
+ const t=M.topMerchants;if(!t.length){$("merch").innerHTML="<div class='empty'>Nothing in this period.</div>";return;}
  const max=t[0].amount;
  $("merch").innerHTML=`<div class="merch">`+t.map(r=>`<span>${r.name} <span class="sub">×${r.count}</span></span><span style="font-variant-numeric:tabular-nums">${fmt(r.amount)}</span><div class="bar" style="width:${Math.max(2,100*r.amount/max)}%"></div>`).join("")+`</div>`;
 }
