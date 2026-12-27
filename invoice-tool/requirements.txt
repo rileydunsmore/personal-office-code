@@ -1,0 +1,6 @@
+lxml
+pdfplumber
+python-docx
+# tests only
+openpyxl
+pytest
