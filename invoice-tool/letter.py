@@ -12,7 +12,7 @@ import pdfplumber
 CONSULTANT = "Riley Dunsmore"
 DEFAULT_TERMS_DAYS = 7  # net 7, as on Riley's invoice draft
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{2})?)")
-LETTER_NUMBER = re.compile(r"\bEL\d{4}(?:-\d{2})?\b")  # EL1001, or EL1001-01 for a revision
+LETTER_NUMBER = re.compile(r"EL\d{4}(?:-\d{2})?(?!\d)")  # EL1001, or EL1001-01 for a revision
 BULLETS = ("•", "\uf0b7", "▪", "◦")
 
 
@@ -32,9 +32,10 @@ def text_lines(page):
 
 
 def read_number(text, problems):
-    """The letter's own number. The "Re:" line wins, as a letter may mention the one it replaces."""
-    subject = re.search(r"^Re:.*$", text, re.M)
-    for place in (subject[0] if subject else "", text):
+    """The letter's own number. It sits beside "Private and confidential" (or on the "Re:" line);
+    elsewhere a letter may mention the one it replaces."""
+    own = re.findall(r"^(?:Private and confidential|Re:).*$", text, re.M | re.I)
+    for place in ("\n".join(own), text):
         numbers = sorted(set(LETTER_NUMBER.findall(place)))
         if len(numbers) == 1:
             return numbers[0]
@@ -47,7 +48,7 @@ def read_number(text, problems):
 
 def read_client(text, problems):
     client = {"company": "", "contact": "", "bill_to": []}
-    block = re.search(r"Private and confidential\s*\n(.*?)\nRe:", text, re.S | re.I)
+    block = re.search(r"Private and confidential[^\n]*\n(.*?)\nRe:", text, re.S | re.I)
     if not block:
         problems.append("Couldn't find the client's address block.")
         return client

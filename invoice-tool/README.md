@@ -28,7 +28,7 @@ Nothing is issued if:
 It checks that something is on the signature line, not who signed. Look at the signature yourself.
 
 ## Good to know
-- Put the letter number in the letter's "Re:" line, such as `Re: Bookkeeping Engagement Letter EL1001`. Revisions are `EL1001-01`. The number is printed on the invoice and in the register's Notes.
+- Put the letter number across from "Private and confidential", such as `EL1001` (the "Re:" line also works). Revisions are `EL1001-01`. The number is printed on the invoice and in the register's Notes.
 - The due date follows the letter ("within 7 days of invoice"), or net 7 if the letter is silent. If the register's default is different, that row gets its own due date.
 - New rows have status Draft. Change it to Sent after sending the email.
 - Close the register in Excel before running the tool.

@@ -20,9 +20,9 @@ DAY = date(2027, 1, 4)
 def make_letter(folder, fees=FEES, client_signs="Jordan Sample", company="Maple Lane Bakery", extra="",
                 number="EL9001"):
     d = docx.Document()
-    d.add_paragraph("Private and confidential")
+    d.add_paragraph(f"Private and confidential\t{number}")
     d.add_paragraph("Ms. Jordan Sample\nOwner\nMaple Lane Bakery\n123 Example Street\nKelowna, BC  V1Y 0A0")
-    d.add_paragraph(f"Re: Engagement Letter {number}")
+    d.add_paragraph("Re: Engagement Letter")
     d.add_paragraph('Dunsmore Consulting ("Consultant") will provide the services described below '
                     f'to {company} ("Client"). {extra}' + "Filler text about the services. " * 15)
     table = d.add_table(rows=1, cols=3)
